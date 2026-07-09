@@ -80,6 +80,7 @@ export function PlayersTable({ players }: { players: Player[] }) {
                     variant="outline"
                     size="sm"
                     className="rounded-lg"
+                    nativeButton={false}
                     render={<Link href={`/players/${player.id}`} />}
                   >
                     詳細
