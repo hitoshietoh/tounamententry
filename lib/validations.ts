@@ -1,9 +1,10 @@
 import { z } from "zod";
+import { PLAYER_ID_LENGTH } from "@/lib/ocr/crop";
 
 export const gameIdSchema = z
   .string()
   .trim()
-  .regex(/^\d{9,12}$/, "IDは9〜12桁の数字で入力してください");
+  .regex(new RegExp(`^\\d{${PLAYER_ID_LENGTH}}$`), `IDは${PLAYER_ID_LENGTH}桁の数字で入力してください`);
 
 export const eventTypeSchema = z.enum(["MAIN", "SIDE"]);
 

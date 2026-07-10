@@ -1,4 +1,4 @@
-import { createWorker, type Worker } from "tesseract.js";
+import { createWorker, PSM, type Worker } from "tesseract.js";
 import type { OCRProvider, OCRResult } from "./types";
 
 /**
@@ -13,7 +13,13 @@ export class TesseractOCRProvider implements OCRProvider {
   private getWorker(): Promise<Worker> {
     if (!this.workerPromise) {
       this.workerPromise = createWorker("eng").then(async (worker) => {
-        await worker.setParameters({ tessedit_char_whitelist: "0123456789" });
+        await worker.setParameters({
+          tessedit_char_whitelist: "0123456789",
+          // The crop is a single short line of digits; the default
+          // full-page segmentation tends to pick up border/edge artifacts
+          // as spurious extra "digits" once whitelisted to digits only.
+          tessedit_pageseg_mode: PSM.SINGLE_LINE,
+        });
         return worker;
       });
     }

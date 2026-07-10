@@ -1,5 +1,13 @@
-/** Region of the captured photo that contains the player ID, as ratios of the full image. */
-export const ID_CROP_REGION = { xRatio: 0.55, yRatio: 0, widthRatio: 0.45, heightRatio: 0.22 };
+/**
+ * Region of the captured photo that contains the player ID, as ratios of
+ * the full image. Kept slightly inset from the frame edges — a crop that
+ * touches the top/right border tends to catch partial glyphs or the card's
+ * edge, which Tesseract (digit-whitelisted) misreads as extra digits.
+ */
+export const ID_CROP_REGION = { xRatio: 0.56, yRatio: 0.03, widthRatio: 0.4, heightRatio: 0.16 };
+
+/** Player IDs on this tournament's cards are always exactly this many digits. */
+export const PLAYER_ID_LENGTH = 9;
 
 export function cropTopRight(source: HTMLCanvasElement): HTMLCanvasElement {
   const { xRatio, yRatio, widthRatio, heightRatio } = ID_CROP_REGION;
@@ -30,14 +38,13 @@ export function canvasToBlob(canvas: HTMLCanvasElement): Promise<Blob> {
 
 /**
  * Strips everything but digits (and whitespace, to keep separate numbers
- * from merging) and returns the longest 9-12 digit run found, or null.
+ * from merging) and returns the first exact PLAYER_ID_LENGTH-digit run
+ * found, or null. Matching a fixed length (rather than a range) means a
+ * stray misread digit tacked onto the end of the real ID no longer gets
+ * absorbed into the result.
  */
 export function extractPlayerId(rawText: string): string | null {
   const digitsAndSpaces = rawText.replace(/[^\d\s]/g, " ");
-  const matches = digitsAndSpaces.match(/\d{9,12}/g);
-  if (!matches || matches.length === 0) return null;
-
-  return matches.reduce((longest, current) =>
-    current.length > longest.length ? current : longest,
-  );
+  const match = digitsAndSpaces.match(new RegExp(`\\d{${PLAYER_ID_LENGTH}}`));
+  return match?.[0] ?? null;
 }
