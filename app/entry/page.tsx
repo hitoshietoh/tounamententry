@@ -25,7 +25,16 @@ export default function EntryPage() {
   const registerPlayer = useRegisterPlayer();
   const reentryPlayer = useReentryPlayer();
 
-  async function handleCapture(canvas: HTMLCanvasElement) {
+  async function handleCapture(canvas: HTMLCanvasElement, detectedGameId?: string) {
+    // Auto-scan in CameraCapture already ran OCR and found a valid ID;
+    // no need to redo the work for a manual shutter/file-picker capture.
+    if (detectedGameId) {
+      setGameId(detectedGameId);
+      setOcrHint(undefined);
+      setStep("form");
+      return;
+    }
+
     setStep("processing");
     try {
       const cropped = cropTopRight(canvas);

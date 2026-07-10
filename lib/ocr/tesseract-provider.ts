@@ -1,18 +1,37 @@
-import { createWorker } from "tesseract.js";
+import { createWorker, type Worker } from "tesseract.js";
 import type { OCRProvider, OCRResult } from "./types";
 
-/** Runs entirely in the browser (WASM); no server round-trip or API key needed. */
+/**
+ * Runs entirely in the browser (WASM); no server round-trip or API key
+ * needed. The worker is created lazily and reused across calls — the entry
+ * screen scans continuously while the camera is live, and re-creating a
+ * worker per frame (WASM + language data init) would be far too slow.
+ */
 export class TesseractOCRProvider implements OCRProvider {
-  async recognize(image: Blob): Promise<OCRResult> {
-    const worker = await createWorker("eng");
-    try {
-      await worker.setParameters({ tessedit_char_whitelist: "0123456789" });
-      const {
-        data: { text, confidence },
-      } = await worker.recognize(image);
-      return { text, confidence };
-    } finally {
-      await worker.terminate();
+  private workerPromise: Promise<Worker> | null = null;
+
+  private getWorker(): Promise<Worker> {
+    if (!this.workerPromise) {
+      this.workerPromise = createWorker("eng").then(async (worker) => {
+        await worker.setParameters({ tessedit_char_whitelist: "0123456789" });
+        return worker;
+      });
     }
+    return this.workerPromise;
+  }
+
+  async recognize(image: Blob): Promise<OCRResult> {
+    const worker = await this.getWorker();
+    const {
+      data: { text, confidence },
+    } = await worker.recognize(image);
+    return { text, confidence };
+  }
+
+  async terminate(): Promise<void> {
+    if (!this.workerPromise) return;
+    const worker = await this.workerPromise;
+    this.workerPromise = null;
+    await worker.terminate();
   }
 }
