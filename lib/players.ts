@@ -214,7 +214,19 @@ export async function registerOrCheckPlayer(
   return { kind: "busted_needs_confirmation", player: mapPlayer(existing) };
 }
 
-export async function confirmReentry(client: Client, playerId: string): Promise<Player> {
+/**
+ * Reactivates a busted player. `seat`, when passed, is whatever table/seat
+ * was picked on this registration attempt and overwrites the player's
+ * (possibly stale — their old seat was very likely handed to someone else
+ * while they were busted) previous assignment. Omit it to leave the
+ * player's existing table_no/seat_no untouched (used by the player-detail
+ * "リエントリー" quick action, which has no seat picker of its own).
+ */
+export async function confirmReentry(
+  client: Client,
+  playerId: string,
+  seat?: { tableNo: string | null; seatNo: number | null },
+): Promise<Player> {
   const { data: current, error: findError } = await client
     .from("players")
     .select("*")
@@ -224,11 +236,18 @@ export async function confirmReentry(client: Client, playerId: string): Promise<
 
   const { data: updated, error: updateError } = await client
     .from("players")
-    .update({ entry_count: current.entry_count + 1, status: "active" })
+    .update({
+      entry_count: current.entry_count + 1,
+      status: "active",
+      ...(seat ? { table_no: seat.tableNo, seat_no: seat.seatNo } : {}),
+    })
     .eq("id", playerId)
     .select("*")
     .single();
-  if (updateError) throw updateError;
+  if (updateError) {
+    if (isUniqueViolation(updateError)) throw new SeatTakenError();
+    throw updateError;
+  }
 
   await insertLog(client, playerId, "reentry");
   return mapPlayer(updated);

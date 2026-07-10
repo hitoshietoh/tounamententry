@@ -21,7 +21,11 @@ export default function EntryPage() {
   const [gameId, setGameId] = useState("");
   const [ocrHint, setOcrHint] = useState<string | undefined>();
   const [registeredPlayer, setRegisteredPlayer] = useState<Player | null>(null);
-  const [reentryTarget, setReentryTarget] = useState<Player | null>(null);
+  const [reentryTarget, setReentryTarget] = useState<{
+    player: Player;
+    tableNo: string | null;
+    seatNo: number | null;
+  } | null>(null);
 
   const registerPlayer = useRegisterPlayer();
   const reentryPlayer = useReentryPlayer();
@@ -75,7 +79,15 @@ export default function EntryPage() {
             `ID ${result.player.gameId} は既に ${result.player.eventType} に参加中です`,
           );
         } else {
-          setReentryTarget(result.player);
+          // Carry over the table/seat just picked in the form — otherwise
+          // it's silently discarded and the reentered player keeps
+          // whatever (likely stale, since someone else was probably
+          // seated there while they were busted) seat they had before.
+          setReentryTarget({
+            player: result.player,
+            tableNo: values.tableNo ?? null,
+            seatNo: values.seatNo ?? null,
+          });
         }
       },
       onError: (error) => {
@@ -86,14 +98,23 @@ export default function EntryPage() {
 
   function handleConfirmReentry() {
     if (!reentryTarget) return;
-    reentryPlayer.mutate(reentryTarget.id, {
-      onSuccess: (player) => {
-        setRegisteredPlayer(player);
-        setReentryTarget(null);
-        setStep("success");
+    reentryPlayer.mutate(
+      {
+        playerId: reentryTarget.player.id,
+        tableNo: reentryTarget.tableNo,
+        seatNo: reentryTarget.seatNo,
       },
-      onError: () => toast.error("リエントリー処理に失敗しました"),
-    });
+      {
+        onSuccess: (player) => {
+          setRegisteredPlayer(player);
+          setReentryTarget(null);
+          setStep("success");
+        },
+        onError: (error) => {
+          toast.error(error instanceof SeatTakenError ? error.message : "リエントリー処理に失敗しました");
+        },
+      },
+    );
   }
 
   function handleRegisterAnother() {
@@ -147,7 +168,12 @@ export default function EntryPage() {
         onOpenChange={(open) => !open && setReentryTarget(null)}
         title="リエントリーしますか？"
         description={
-          reentryTarget ? `ID: ${reentryTarget.gameId} (${reentryTarget.eventType})` : undefined
+          reentryTarget
+            ? `ID: ${reentryTarget.player.gameId} (${reentryTarget.player.eventType})` +
+              (reentryTarget.tableNo && reentryTarget.seatNo
+                ? ` / 座席: ${reentryTarget.tableNo}-${reentryTarget.seatNo}`
+                : "")
+            : undefined
         }
         isLoading={reentryPlayer.isPending}
         onConfirm={handleConfirmReentry}

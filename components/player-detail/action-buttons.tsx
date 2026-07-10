@@ -32,7 +32,7 @@ export function ActionButtons({ player }: { player: Player }) {
         onError: () => toast.error("シートアウト処理に失敗しました"),
       });
     } else if (pending === "reentry") {
-      reentryPlayer.mutate(player.id, {
+      reentryPlayer.mutate({ playerId: player.id }, {
         onSuccess: () => {
           toast.success("リエントリーしました");
           setPending(null);

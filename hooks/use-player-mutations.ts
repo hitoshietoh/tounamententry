@@ -11,6 +11,7 @@ function useInvalidateAfterPlayerChange() {
     queryClient.invalidateQueries({ queryKey: queryKeys.eventStats });
     queryClient.invalidateQueries({ queryKey: ["players"] });
     queryClient.invalidateQueries({ queryKey: ["player"] });
+    queryClient.invalidateQueries({ queryKey: ["occupied-seats"] });
   };
 }
 
@@ -25,7 +26,16 @@ export function useBustPlayer() {
 export function useReentryPlayer() {
   const invalidate = useInvalidateAfterPlayerChange();
   return useMutation({
-    mutationFn: (playerId: string) => confirmReentry(createClient(), playerId),
+    mutationFn: (input: {
+      playerId: string;
+      tableNo?: string | null;
+      seatNo?: number | null;
+    }) =>
+      confirmReentry(
+        createClient(),
+        input.playerId,
+        input.tableNo !== undefined ? { tableNo: input.tableNo, seatNo: input.seatNo ?? null } : undefined,
+      ),
     onSuccess: invalidate,
   });
 }
