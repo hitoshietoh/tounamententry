@@ -8,16 +8,33 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
-import { SEAT_NUMBERS, TABLE_LETTERS, type Seat } from "@/types/player";
+import {
+  SEAT_NUMBERS,
+  TABLE_LETTERS,
+  type EventType,
+  type OccupiedSeat,
+} from "@/types/player";
 
 interface SeatSelectorProps {
+  /** Event the player being seated belongs to — tables never mix MAIN and SIDE. */
+  eventType: EventType;
   tableNo: string | null;
   seatNo: number | null;
-  occupiedSeats: Seat[];
+  occupiedSeats: OccupiedSeat[];
   onChange: (seat: { tableNo: string | null; seatNo: number | null }) => void;
 }
 
-export function SeatSelector({ tableNo, seatNo, occupiedSeats, onChange }: SeatSelectorProps) {
+export function SeatSelector({
+  eventType,
+  tableNo,
+  seatNo,
+  occupiedSeats,
+  onChange,
+}: SeatSelectorProps) {
+  const otherEvent: EventType = eventType === "MAIN" ? "SIDE" : "MAIN";
+  const tablesUsedByOtherEvent = new Set(
+    occupiedSeats.filter((s) => s.eventType === otherEvent).map((s) => s.tableNo),
+  );
   const occupiedSeatNumbersForTable = new Set(
     occupiedSeats.filter((s) => s.tableNo === tableNo).map((s) => s.seatNo),
   );
@@ -38,11 +55,15 @@ export function SeatSelector({ tableNo, seatNo, occupiedSeats, onChange }: SeatS
           <SelectValue placeholder="テーブル" />
         </SelectTrigger>
         <SelectContent>
-          {TABLE_LETTERS.map((letter) => (
-            <SelectItem key={letter} value={letter}>
-              {letter}
-            </SelectItem>
-          ))}
+          {TABLE_LETTERS.map((letter) => {
+            const isOtherEvent = tablesUsedByOtherEvent.has(letter);
+            return (
+              <SelectItem key={letter} value={letter} disabled={isOtherEvent}>
+                {letter}
+                {isOtherEvent ? `（${otherEvent}使用中）` : ""}
+              </SelectItem>
+            );
+          })}
         </SelectContent>
       </Select>
 

@@ -14,6 +14,10 @@ export interface Seat {
   seatNo: number;
 }
 
+export interface OccupiedSeat extends Seat {
+  eventType: EventType;
+}
+
 export interface Player {
   id: string;
   gameId: string;

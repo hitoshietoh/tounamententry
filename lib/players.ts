@@ -4,11 +4,11 @@ import type {
   DashboardStats,
   EntryLog,
   EventStats,
+  OccupiedSeat,
   Player,
   PlayerListFilters,
   PlayerWithHistory,
   RegisterResult,
-  Seat,
 } from "@/types/player";
 import { EVENT_TYPES } from "@/types/player";
 
@@ -17,21 +17,41 @@ type PlayerRow = Database["public"]["Tables"]["players"]["Row"];
 type EntryLogRow = Database["public"]["Tables"]["entry_logs"]["Row"];
 type EventStatsRow = Database["public"]["Views"]["v_event_stats"]["Row"];
 
+/** Base for seat-assignment rejections whose message is safe to show as-is. */
+export class SeatAssignmentError extends Error {}
+
 /** Thrown when a seat assignment loses a race to another active player. */
-export class SeatTakenError extends Error {
+export class SeatTakenError extends SeatAssignmentError {
   constructor() {
     super("そのシートは既に使用されています");
     this.name = "SeatTakenError";
   }
 }
 
-function isUniqueViolation(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    (error as { code?: string }).code === "23505"
-  );
+/**
+ * Thrown when a seat assignment would mix MAIN and SIDE players at one
+ * table — tables are exclusive to a single event.
+ */
+export class TableEventMixError extends SeatAssignmentError {
+  constructor() {
+    super("そのテーブルは別イベントで使用中です");
+    this.name = "TableEventMixError";
+  }
+}
+
+function pgErrorCode(error: unknown): string | undefined {
+  return typeof error === "object" && error !== null && "code" in error
+    ? (error as { code?: string }).code
+    : undefined;
+}
+
+/** Maps DB seat-constraint violations to app errors; returns null otherwise. */
+function seatAssignmentError(error: unknown): SeatAssignmentError | null {
+  const code = pgErrorCode(error);
+  if (code === "23505") return new SeatTakenError();
+  // 23P01 (exclusion_violation) is raised by trg_players_table_event_exclusive.
+  if (code === "23P01") return new TableEventMixError();
+  return null;
 }
 
 function mapPlayer(row: PlayerRow): Player {
@@ -146,14 +166,18 @@ async function insertLog(client: Client, playerId: string, action: EntryLogRow["
   if (error) throw error;
 }
 
-/** Seats held by currently-active players, shared across MAIN/SIDE. */
+/**
+ * Seats held by currently-active players, shared across MAIN/SIDE (one
+ * physical table set). eventType lets the seat picker gray out tables the
+ * other event is using — MAIN and SIDE never mix at one table.
+ */
 export async function getOccupiedSeats(
   client: Client,
   opts: { excludePlayerId?: string } = {},
-): Promise<Seat[]> {
+): Promise<OccupiedSeat[]> {
   let query = client
     .from("players")
-    .select("table_no, seat_no")
+    .select("table_no, seat_no, event_type")
     .eq("status", "active")
     .not("table_no", "is", null)
     .not("seat_no", "is", null);
@@ -167,7 +191,11 @@ export async function getOccupiedSeats(
 
   return (data ?? [])
     .filter((row) => row.table_no !== null && row.seat_no !== null)
-    .map((row) => ({ tableNo: row.table_no as string, seatNo: row.seat_no as number }));
+    .map((row) => ({
+      tableNo: row.table_no as string,
+      seatNo: row.seat_no as number,
+      eventType: row.event_type,
+    }));
 }
 
 /**
@@ -199,8 +227,7 @@ export async function registerOrCheckPlayer(
       .select("*")
       .single();
     if (insertError) {
-      if (isUniqueViolation(insertError)) throw new SeatTakenError();
-      throw insertError;
+      throw seatAssignmentError(insertError) ?? insertError;
     }
 
     await insertLog(client, created.id, "entry");
@@ -245,8 +272,7 @@ export async function confirmReentry(
     .select("*")
     .single();
   if (updateError) {
-    if (isUniqueViolation(updateError)) throw new SeatTakenError();
-    throw updateError;
+    throw seatAssignmentError(updateError) ?? updateError;
   }
 
   await insertLog(client, playerId, "reentry");
@@ -311,8 +337,7 @@ export async function updatePlayerSeat(
     .select("*")
     .single();
   if (updateError) {
-    if (isUniqueViolation(updateError)) throw new SeatTakenError();
-    throw updateError;
+    throw seatAssignmentError(updateError) ?? updateError;
   }
 
   const seatChanged = current.table_no !== seat.tableNo || current.seat_no !== seat.seatNo;

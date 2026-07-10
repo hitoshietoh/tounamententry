@@ -10,6 +10,7 @@ import {
   useDeletePlayer,
   useReentryPlayer,
 } from "@/hooks/use-player-mutations";
+import { SeatAssignmentError } from "@/lib/players";
 import type { Player } from "@/types/player";
 
 type PendingAction = "bust" | "reentry" | "delete" | null;
@@ -37,7 +38,10 @@ export function ActionButtons({ player }: { player: Player }) {
           toast.success("リエントリーしました");
           setPending(null);
         },
-        onError: () => toast.error("リエントリー処理に失敗しました"),
+        onError: (error) =>
+          toast.error(
+            error instanceof SeatAssignmentError ? error.message : "リエントリー処理に失敗しました",
+          ),
       });
     } else if (pending === "delete") {
       deletePlayer.mutate(player.id, {

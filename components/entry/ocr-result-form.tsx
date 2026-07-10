@@ -41,6 +41,20 @@ export function OcrResultForm({
   const tableNo = useWatch({ control: form.control, name: "tableNo" });
   const seatNo = useWatch({ control: form.control, name: "seatNo" });
 
+  // Tables are exclusive to one event. If switching the event (or a realtime
+  // occupancy update) makes the picked table belong to the other event,
+  // clear the pick rather than submitting a doomed assignment.
+  useEffect(() => {
+    if (
+      tableNo &&
+      occupiedSeats.some((s) => s.tableNo === tableNo && s.eventType !== eventType)
+    ) {
+      form.setValue("tableNo", null);
+      form.setValue("seatNo", null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [eventType, tableNo, occupiedSeats]);
+
   return (
     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
       <div className="space-y-1.5">
@@ -70,6 +84,7 @@ export function OcrResultForm({
       <div className="space-y-1.5">
         <Label>シート（任意）</Label>
         <SeatSelector
+          eventType={eventType}
           tableNo={tableNo ?? null}
           seatNo={seatNo ?? null}
           occupiedSeats={occupiedSeats}

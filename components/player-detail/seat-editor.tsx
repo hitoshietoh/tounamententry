@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { SeatSelector } from "@/components/entry/seat-selector";
 import { useOccupiedSeats } from "@/hooks/use-occupied-seats";
 import { useUpdateSeat } from "@/hooks/use-update-seat";
-import { SeatTakenError } from "@/lib/players";
+import { SeatAssignmentError } from "@/lib/players";
 import type { Player } from "@/types/player";
 
 export function SeatEditor({ player }: { player: Player }) {
@@ -38,7 +38,9 @@ export function SeatEditor({ player }: { player: Player }) {
           setOpen(false);
         },
         onError: (error) => {
-          toast.error(error instanceof SeatTakenError ? error.message : "シートの更新に失敗しました");
+          toast.error(
+            error instanceof SeatAssignmentError ? error.message : "シートの更新に失敗しました",
+          );
         },
       },
     );
@@ -64,6 +66,7 @@ export function SeatEditor({ player }: { player: Player }) {
           </DialogHeader>
 
           <SeatSelector
+            eventType={player.eventType}
             tableNo={draft.tableNo}
             seatNo={draft.seatNo}
             occupiedSeats={occupiedSeats}
