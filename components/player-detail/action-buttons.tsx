@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { SeatMoveDialog } from "@/components/seat-move-dialog";
 import {
   useBustPlayer,
   useDeletePlayer,
@@ -17,6 +18,7 @@ type PendingAction = "bust" | "reentry" | "delete" | null;
 export function ActionButtons({ player }: { player: Player }) {
   const router = useRouter();
   const [pending, setPending] = useState<PendingAction>(null);
+  const [seatMoveOpen, setSeatMoveOpen] = useState(false);
 
   const bustPlayer = useBustPlayer();
   const reentryPlayer = useReentryPlayer();
@@ -56,13 +58,22 @@ export function ActionButtons({ player }: { player: Player }) {
     <>
       <div className="flex flex-col gap-2 sm:flex-row">
         {player.status === "active" ? (
-          <Button
-            variant="destructive"
-            className="flex-1 rounded-xl"
-            onClick={() => setPending("bust")}
-          >
-            シートアウト
-          </Button>
+          <>
+            <Button
+              variant="outline"
+              className="flex-1 rounded-xl"
+              onClick={() => setSeatMoveOpen(true)}
+            >
+              シート移動
+            </Button>
+            <Button
+              variant="destructive"
+              className="flex-1 rounded-xl"
+              onClick={() => setPending("bust")}
+            >
+              シートアウト
+            </Button>
+          </>
         ) : (
           <Button
             variant="default"
@@ -80,6 +91,11 @@ export function ActionButtons({ player }: { player: Player }) {
           削除
         </Button>
       </div>
+
+      <SeatMoveDialog
+        player={seatMoveOpen ? player : null}
+        onOpenChange={setSeatMoveOpen}
+      />
 
       <ConfirmDialog
         open={pending === "bust"}
