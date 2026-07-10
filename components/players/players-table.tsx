@@ -15,11 +15,13 @@ import {
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/players/status-badge";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { SeatMoveDialog } from "@/components/seat-move-dialog";
 import { useBustPlayer, useRestorePlayer } from "@/hooks/use-player-mutations";
 import type { Player } from "@/types/player";
 
 export function PlayersTable({ players }: { players: Player[] }) {
   const [bustTarget, setBustTarget] = useState<Player | null>(null);
+  const [seatTarget, setSeatTarget] = useState<Player | null>(null);
   const bustPlayer = useBustPlayer();
   const restorePlayer = useRestorePlayer();
 
@@ -90,14 +92,24 @@ export function PlayersTable({ players }: { players: Player[] }) {
                     詳細
                   </Button>
                   {player.status === "active" ? (
-                    <Button
-                      variant="destructive"
-                      size="sm"
-                      className="rounded-lg"
-                      onClick={() => setBustTarget(player)}
-                    >
-                      シートアウト
-                    </Button>
+                    <>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="rounded-lg"
+                        onClick={() => setSeatTarget(player)}
+                      >
+                        シート移動
+                      </Button>
+                      <Button
+                        variant="destructive"
+                        size="sm"
+                        className="rounded-lg"
+                        onClick={() => setBustTarget(player)}
+                      >
+                        シートアウト
+                      </Button>
+                    </>
                   ) : (
                     <Button
                       variant="secondary"
@@ -115,6 +127,11 @@ export function PlayersTable({ players }: { players: Player[] }) {
           ))}
         </TableBody>
       </Table>
+
+      <SeatMoveDialog
+        player={seatTarget}
+        onOpenChange={(open) => !open && setSeatTarget(null)}
+      />
 
       <ConfirmDialog
         open={bustTarget !== null}
