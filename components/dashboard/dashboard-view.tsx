@@ -37,12 +37,14 @@ export function DashboardView({ initialStats }: { initialStats: DashboardStats }
           totalEntries={stats.byEvent.MAIN.totalEntries}
           remaining={stats.byEvent.MAIN.remaining}
           busted={stats.byEvent.MAIN.busted}
+          href="/tables/MAIN"
         />
         <EventStatsCard
           title="SIDE EVENT"
           totalEntries={stats.byEvent.SIDE.totalEntries}
           remaining={stats.byEvent.SIDE.remaining}
           busted={stats.byEvent.SIDE.busted}
+          href="/tables/SIDE"
         />
       </div>
 

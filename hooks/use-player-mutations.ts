@@ -12,6 +12,7 @@ function useInvalidateAfterPlayerChange() {
     queryClient.invalidateQueries({ queryKey: ["players"] });
     queryClient.invalidateQueries({ queryKey: ["player"] });
     queryClient.invalidateQueries({ queryKey: ["occupied-seats"] });
+    queryClient.invalidateQueries({ queryKey: ["seated-players"] });
   };
 }
 

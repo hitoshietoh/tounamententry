@@ -170,6 +170,18 @@ export async function getOccupiedSeats(
     .map((row) => ({ tableNo: row.table_no as string, seatNo: row.seat_no as number }));
 }
 
+/** All currently-seated active players, for the table-layout view. */
+export async function getSeatedPlayers(client: Client): Promise<Player[]> {
+  const { data, error } = await client
+    .from("players")
+    .select("*")
+    .eq("status", "active")
+    .not("table_no", "is", null)
+    .not("seat_no", "is", null);
+  if (error) throw error;
+  return (data ?? []).map(mapPlayer);
+}
+
 /**
  * Registers a scan/manual entry. Creates a new player on first sighting;
  * otherwise reports whether the player is already active or needs the
