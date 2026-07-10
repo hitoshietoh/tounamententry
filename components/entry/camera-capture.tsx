@@ -25,20 +25,30 @@ export function CameraCapture({ onCapture, onManualEntry }: CameraCaptureProps) 
 
   useEffect(() => stopStream, [stopStream]);
 
+  // The <video> element only mounts once state becomes "live", so the
+  // stream must be attached here (after render) rather than right after
+  // getUserMedia resolves, when videoRef.current is still null.
+  useEffect(() => {
+    if (state === "live" && videoRef.current && streamRef.current) {
+      videoRef.current.srcObject = streamRef.current;
+      videoRef.current.play().catch((err) => console.error("video play failed", err));
+    }
+  }, [state]);
+
   async function startCamera() {
     setState("starting");
     try {
+      if (!navigator.mediaDevices?.getUserMedia) {
+        throw new Error("getUserMedia is not supported in this browser context");
+      }
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: "environment" },
         audio: false,
       });
       streamRef.current = stream;
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        await videoRef.current.play();
-      }
       setState("live");
-    } catch {
+    } catch (err) {
+      console.error("Failed to start camera:", err);
       setState("unavailable");
     }
   }
