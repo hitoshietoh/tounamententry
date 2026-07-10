@@ -4,12 +4,24 @@ export type { EntryAction, EventType, PlayerStatus };
 
 export const EVENT_TYPES: EventType[] = ["MAIN", "SIDE"];
 
+export const TABLE_LETTERS: string[] = Array.from({ length: 26 }, (_, i) =>
+  String.fromCharCode(65 + i),
+);
+export const SEAT_NUMBERS: number[] = Array.from({ length: 9 }, (_, i) => i + 1);
+
+export interface Seat {
+  tableNo: string;
+  seatNo: number;
+}
+
 export interface Player {
   id: string;
   gameId: string;
   eventType: EventType;
   entryCount: number;
   status: PlayerStatus;
+  tableNo: string | null;
+  seatNo: number | null;
   createdAt: string;
   updatedAt: string;
 }

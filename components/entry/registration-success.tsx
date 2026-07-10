@@ -30,6 +30,14 @@ export function RegistrationSuccess({
               <p className="text-xs text-muted-foreground">エントリー回数</p>
               <p className="text-lg font-semibold tabular-nums">{player.entryCount}回</p>
             </div>
+            {player.tableNo && player.seatNo && (
+              <div>
+                <p className="text-xs text-muted-foreground">シート</p>
+                <p className="text-lg font-semibold text-gold">
+                  {player.tableNo}-{player.seatNo}
+                </p>
+              </div>
+            )}
           </div>
         </div>
 

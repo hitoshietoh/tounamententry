@@ -8,6 +8,7 @@ const ACTION_LABELS: Record<EntryAction, string> = {
   bust: "シートアウト",
   restore: "復帰",
   delete: "削除",
+  seat_change: "シート変更",
 };
 
 export function HistoryTimeline({ history }: { history: EntryLog[] }) {

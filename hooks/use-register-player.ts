@@ -10,8 +10,12 @@ export function useRegisterPlayer() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (input: { gameId: string; eventType: EventType }) =>
-      registerOrCheckPlayer(createClient(), input),
+    mutationFn: (input: {
+      gameId: string;
+      eventType: EventType;
+      tableNo?: string | null;
+      seatNo?: number | null;
+    }) => registerOrCheckPlayer(createClient(), input),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.eventStats });
       queryClient.invalidateQueries({ queryKey: ["players"] });

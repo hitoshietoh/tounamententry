@@ -25,6 +25,7 @@ export function useRealtimeSync() {
           queryClient.invalidateQueries({ queryKey: queryKeys.eventStats });
           queryClient.invalidateQueries({ queryKey: ["players"] });
           queryClient.invalidateQueries({ queryKey: ["player"] });
+          queryClient.invalidateQueries({ queryKey: ["occupied-seats"] });
         },
       )
       .on(

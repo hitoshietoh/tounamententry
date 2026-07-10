@@ -10,6 +10,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { useRegisterPlayer } from "@/hooks/use-register-player";
 import { useReentryPlayer } from "@/hooks/use-player-mutations";
 import { canvasToBlob, cropTopRight, extractPlayerId, ocrProvider } from "@/lib/ocr";
+import { SeatTakenError } from "@/lib/players";
 import type { RegisterEntryInput } from "@/lib/validations";
 import type { Player } from "@/types/player";
 
@@ -77,7 +78,9 @@ export default function EntryPage() {
           setReentryTarget(result.player);
         }
       },
-      onError: () => toast.error("登録に失敗しました"),
+      onError: (error) => {
+        toast.error(error instanceof SeatTakenError ? error.message : "登録に失敗しました");
+      },
     });
   }
 

@@ -57,6 +57,7 @@ export function PlayersTable({ players }: { players: Player[] }) {
             <TableHead>ID</TableHead>
             <TableHead>イベント</TableHead>
             <TableHead>Entry</TableHead>
+            <TableHead>座席</TableHead>
             <TableHead>状態</TableHead>
             <TableHead>最終更新</TableHead>
             <TableHead className="text-right">操作</TableHead>
@@ -68,6 +69,9 @@ export function PlayersTable({ players }: { players: Player[] }) {
               <TableCell className="font-mono tabular-nums">{player.gameId}</TableCell>
               <TableCell>{player.eventType}</TableCell>
               <TableCell className="tabular-nums">{player.entryCount}回</TableCell>
+              <TableCell className="font-mono text-muted-foreground">
+                {player.tableNo && player.seatNo ? `${player.tableNo}-${player.seatNo}` : "-"}
+              </TableCell>
               <TableCell>
                 <StatusBadge status={player.status} />
               </TableCell>

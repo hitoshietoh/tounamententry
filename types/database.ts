@@ -1,6 +1,6 @@
 export type EventType = "MAIN" | "SIDE";
 export type PlayerStatus = "active" | "busted";
-export type EntryAction = "entry" | "reentry" | "bust" | "restore" | "delete";
+export type EntryAction = "entry" | "reentry" | "bust" | "restore" | "delete" | "seat_change";
 
 export interface Database {
   public: {
@@ -12,6 +12,8 @@ export interface Database {
           event_type: EventType;
           entry_count: number;
           status: PlayerStatus;
+          table_no: string | null;
+          seat_no: number | null;
           created_at: string;
           updated_at: string;
         };
@@ -21,6 +23,8 @@ export interface Database {
           event_type: EventType;
           entry_count?: number;
           status?: PlayerStatus;
+          table_no?: string | null;
+          seat_no?: number | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -30,6 +34,8 @@ export interface Database {
           event_type?: EventType;
           entry_count?: number;
           status?: PlayerStatus;
+          table_no?: string | null;
+          seat_no?: number | null;
           created_at?: string;
           updated_at?: string;
         };

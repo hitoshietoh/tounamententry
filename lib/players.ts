@@ -8,6 +8,7 @@ import type {
   PlayerListFilters,
   PlayerWithHistory,
   RegisterResult,
+  Seat,
 } from "@/types/player";
 import { EVENT_TYPES } from "@/types/player";
 
@@ -16,6 +17,23 @@ type PlayerRow = Database["public"]["Tables"]["players"]["Row"];
 type EntryLogRow = Database["public"]["Tables"]["entry_logs"]["Row"];
 type EventStatsRow = Database["public"]["Views"]["v_event_stats"]["Row"];
 
+/** Thrown when a seat assignment loses a race to another active player. */
+export class SeatTakenError extends Error {
+  constructor() {
+    super("そのシートは既に使用されています");
+    this.name = "SeatTakenError";
+  }
+}
+
+function isUniqueViolation(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    (error as { code?: string }).code === "23505"
+  );
+}
+
 function mapPlayer(row: PlayerRow): Player {
   return {
     id: row.id,
@@ -23,6 +41,8 @@ function mapPlayer(row: PlayerRow): Player {
     eventType: row.event_type,
     entryCount: row.entry_count,
     status: row.status,
+    tableNo: row.table_no,
+    seatNo: row.seat_no,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -126,6 +146,30 @@ async function insertLog(client: Client, playerId: string, action: EntryLogRow["
   if (error) throw error;
 }
 
+/** Seats held by currently-active players, shared across MAIN/SIDE. */
+export async function getOccupiedSeats(
+  client: Client,
+  opts: { excludePlayerId?: string } = {},
+): Promise<Seat[]> {
+  let query = client
+    .from("players")
+    .select("table_no, seat_no")
+    .eq("status", "active")
+    .not("table_no", "is", null)
+    .not("seat_no", "is", null);
+
+  if (opts.excludePlayerId) {
+    query = query.neq("id", opts.excludePlayerId);
+  }
+
+  const { data, error } = await query;
+  if (error) throw error;
+
+  return (data ?? [])
+    .filter((row) => row.table_no !== null && row.seat_no !== null)
+    .map((row) => ({ tableNo: row.table_no as string, seatNo: row.seat_no as number }));
+}
+
 /**
  * Registers a scan/manual entry. Creates a new player on first sighting;
  * otherwise reports whether the player is already active or needs the
@@ -133,7 +177,7 @@ async function insertLog(client: Client, playerId: string, action: EntryLogRow["
  */
 export async function registerOrCheckPlayer(
   client: Client,
-  input: { gameId: string; eventType: EventType },
+  input: { gameId: string; eventType: EventType; tableNo?: string | null; seatNo?: number | null },
 ): Promise<RegisterResult> {
   const { data: existing, error: findError } = await client
     .from("players")
@@ -146,10 +190,18 @@ export async function registerOrCheckPlayer(
   if (!existing) {
     const { data: created, error: insertError } = await client
       .from("players")
-      .insert({ game_id: input.gameId, event_type: input.eventType })
+      .insert({
+        game_id: input.gameId,
+        event_type: input.eventType,
+        table_no: input.tableNo ?? null,
+        seat_no: input.seatNo ?? null,
+      })
       .select("*")
       .single();
-    if (insertError) throw insertError;
+    if (insertError) {
+      if (isUniqueViolation(insertError)) throw new SeatTakenError();
+      throw insertError;
+    }
 
     await insertLog(client, created.id, "entry");
     return { kind: "created", player: mapPlayer(created) };
@@ -213,4 +265,41 @@ export async function restorePlayer(client: Client, playerId: string): Promise<P
 export async function deletePlayer(client: Client, playerId: string): Promise<void> {
   const { error } = await client.from("players").delete().eq("id", playerId);
   if (error) throw error;
+}
+
+/**
+ * Assigns or clears a player's table/seat (table balancing, corrections).
+ * Pass both null to clear. Throws SeatTakenError if another active player
+ * already holds that seat (enforced by a DB partial unique index, so this
+ * is also safe under concurrent writes from multiple staff devices).
+ */
+export async function updatePlayerSeat(
+  client: Client,
+  playerId: string,
+  seat: { tableNo: string | null; seatNo: number | null },
+): Promise<Player> {
+  const { data: current, error: findError } = await client
+    .from("players")
+    .select("*")
+    .eq("id", playerId)
+    .single();
+  if (findError) throw findError;
+
+  const { data: updated, error: updateError } = await client
+    .from("players")
+    .update({ table_no: seat.tableNo, seat_no: seat.seatNo })
+    .eq("id", playerId)
+    .select("*")
+    .single();
+  if (updateError) {
+    if (isUniqueViolation(updateError)) throw new SeatTakenError();
+    throw updateError;
+  }
+
+  const seatChanged = current.table_no !== seat.tableNo || current.seat_no !== seat.seatNo;
+  if (seatChanged) {
+    await insertLog(client, playerId, "seat_change");
+  }
+
+  return mapPlayer(updated);
 }

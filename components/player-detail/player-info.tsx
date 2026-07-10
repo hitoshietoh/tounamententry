@@ -1,4 +1,5 @@
 import { Card, CardContent } from "@/components/ui/card";
+import { SeatEditor } from "@/components/player-detail/seat-editor";
 import type { Player } from "@/types/player";
 
 export function PlayerInfo({ player }: { player: Player }) {
@@ -21,6 +22,7 @@ export function PlayerInfo({ player }: { player: Player }) {
             <p className="text-xs text-muted-foreground">エントリー回数</p>
             <p className="text-lg font-semibold text-gold">{player.entryCount}回</p>
           </div>
+          <SeatEditor player={player} />
         </div>
       </CardContent>
     </Card>

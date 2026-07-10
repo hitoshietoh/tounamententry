@@ -8,6 +8,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { EventSelector } from "@/components/entry/event-selector";
+import { SeatSelector } from "@/components/entry/seat-selector";
+import { useOccupiedSeats } from "@/hooks/use-occupied-seats";
 
 interface OcrResultFormProps {
   initialGameId: string;
@@ -26,8 +28,9 @@ export function OcrResultForm({
 }: OcrResultFormProps) {
   const form = useForm<RegisterEntryInput>({
     resolver: zodResolver(registerEntrySchema),
-    defaultValues: { gameId: initialGameId, eventType: "MAIN" },
+    defaultValues: { gameId: initialGameId, eventType: "MAIN", tableNo: null, seatNo: null },
   });
+  const { data: occupiedSeats = [] } = useOccupiedSeats();
 
   useEffect(() => {
     form.setValue("gameId", initialGameId, { shouldValidate: initialGameId.length > 0 });
@@ -35,6 +38,8 @@ export function OcrResultForm({
   }, [initialGameId]);
 
   const eventType = useWatch({ control: form.control, name: "eventType" });
+  const tableNo = useWatch({ control: form.control, name: "tableNo" });
+  const seatNo = useWatch({ control: form.control, name: "seatNo" });
 
   return (
     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
@@ -60,6 +65,22 @@ export function OcrResultForm({
           value={eventType}
           onChange={(value) => form.setValue("eventType", value, { shouldValidate: true })}
         />
+      </div>
+
+      <div className="space-y-1.5">
+        <Label>シート（任意）</Label>
+        <SeatSelector
+          tableNo={tableNo ?? null}
+          seatNo={seatNo ?? null}
+          occupiedSeats={occupiedSeats}
+          onChange={({ tableNo, seatNo }) => {
+            form.setValue("tableNo", tableNo, { shouldValidate: true });
+            form.setValue("seatNo", seatNo, { shouldValidate: true });
+          }}
+        />
+        {form.formState.errors.seatNo && (
+          <p className="text-sm text-destructive">{form.formState.errors.seatNo.message}</p>
+        )}
       </div>
 
       <div className="flex flex-col gap-2">
